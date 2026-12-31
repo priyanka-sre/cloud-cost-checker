@@ -1,10 +1,10 @@
 # cloud-cost-checker
 
-A small Python tool that reads a list of cloud resources and flags the ones that look idle, unused or oversized. It is a learning project: it reads a CSV file and does not connect to any cloud account.
+A small Python tool that reads a list of cloud resources and flags the ones that look idle, unused or oversized. It is a learning project. It works from a CSV file, and can optionally build that file from an AWS account using read-only calls.
 
 ## Run it
 
-Python 3.10 or newer, no other packages.
+Python 3.10 or newer. Checking a CSV needs no other packages.
 
 ```bash
 python3 -m cost_checker sample/inventory.csv
@@ -21,7 +21,29 @@ ip-spare      unattached IP address           release                      4.00
 5 findings, estimated monthly saving: 327.00
 ```
 
+## Collect from AWS
+
+This part is tested with simulated AWS responses only. **It has not been run against a real account.**
+
+```bash
+pip install -r requirements-aws.txt
+cp sample/prices.json prices.json   # replace the made-up numbers with your prices
+python3 -m cost_checker.aws --region eu-west-1 --prices prices.json > inventory.csv
+python3 -m cost_checker inventory.csv
+```
+
+Use credentials that are limited to [this read-only policy](iam-policy.json). The collector covers one region: running instances, EBS volumes, Elastic IPs and application load balancers. EC2 does not report memory by default, so collected instances are only flagged as idle, never oversized.
+
+## Thresholds
+
+```bash
+python3 -m cost_checker sample/inventory.csv --config sample/config.json
+```
+
 ## Rules
+
+The conditions below are the defaults.
+
 
 | Finding | Condition | Estimated saving |
 |---|---|---|
@@ -39,12 +61,13 @@ ip-spare      unattached IP address           release                      4.00
 
 ## Next steps
 
-1. Read inventory and metrics from AWS with read-only access.
-2. Let thresholds be set in a config file.
+1. Run the collector against a real account.
+2. Read memory metrics where the CloudWatch agent is installed.
+3. Cover several regions.
 
 ## Test
 
 ```bash
-pip install pytest
+pip install -r requirements-aws.txt pytest
 python -m pytest -q
 ```

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from cost_checker.__main__ import main
-from cost_checker.rules import check
+from cost_checker.rules import check, settings
 
 SAMPLE = Path(__file__).parent.parent / "sample" / "inventory.csv"
 
@@ -41,3 +41,11 @@ def test_sample_report(capsys):
 def test_missing_file_fails(capsys):
     assert main(["no-such-file.csv"]) == 1
     assert "error:" in capsys.readouterr().err
+
+
+def test_config_changes_the_result_and_rejects_mistakes():
+    assert check(instance("4", "90"), settings({"idle_cpu_max": 3})) is None
+    with pytest.raises(ValueError):
+        settings({"idle_cpu": 3})
+    with pytest.raises(ValueError):
+        settings({"rightsize_saving": 2})

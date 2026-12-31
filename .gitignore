@@ -1,2 +1,4 @@
 __pycache__/
 .pytest_cache/
+/prices.json
+/inventory.csv

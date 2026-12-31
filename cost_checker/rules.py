@@ -2,12 +2,13 @@
 import math
 from dataclasses import dataclass
 
-# Thresholds are starting points. Tune them for your own workloads.
-IDLE_CPU_MAX = 5.0         # percent: an instance that never goes above this is idle
-OVERSIZED_CPU_MAX = 40.0   # percent: peak CPU below this suggests a smaller size
-OVERSIZED_MEM_MAX = 40.0   # percent: peak memory below this as well
-# Assumption: one size down costs about half. Check real prices before acting.
-RIGHTSIZE_SAVING = 0.5
+# Starting points. Override them with --config for your own workloads.
+DEFAULTS = {
+    "idle_cpu_max": 5.0,        # percent: an instance that never goes above this is idle
+    "oversized_cpu_max": 40.0,  # percent: peak CPU below this suggests a smaller size
+    "oversized_mem_max": 40.0,  # percent: peak memory below this as well
+    "rightsize_saving": 0.5,    # assumption: one size down costs about half
+}
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,19 @@ class Finding:
     problem: str
     action: str
     monthly_saving: float
+
+
+def settings(overrides=None):
+    """Return the defaults with any overrides applied, rejecting mistakes."""
+    result = dict(DEFAULTS)
+    for name, value in (overrides or {}).items():
+        if name not in DEFAULTS:
+            raise ValueError(f"unknown setting {name!r}")
+        upper = 1 if name == "rightsize_saving" else 100
+        if not isinstance(value, (int, float)) or not 0 <= value <= upper:
+            raise ValueError(f"{name} must be between 0 and {upper}")
+        result[name] = value
+    return result
 
 
 def _number(row, field):
@@ -29,7 +43,7 @@ def _number(row, field):
     return number
 
 
-def check(row):
+def check(row, limits=DEFAULTS):
     """Return a Finding for one resource, or None if nothing is wrong or known."""
     kind = row["type"]
     resource_id = row["id"]
@@ -41,11 +55,12 @@ def check(row):
         cpu, memory = _number(row, "cpu_max"), _number(row, "mem_max")
         if cpu is None:
             return None  # no data is not the same as idle
-        if cpu < IDLE_CPU_MAX:
+        if cpu < limits["idle_cpu_max"]:
             return Finding(resource_id, "idle instance", "stop or delete", cost)
-        if memory is not None and cpu < OVERSIZED_CPU_MAX and memory < OVERSIZED_MEM_MAX:
+        if (memory is not None and cpu < limits["oversized_cpu_max"]
+                and memory < limits["oversized_mem_max"]):
             return Finding(resource_id, "oversized instance", "move down one size",
-                           cost * RIGHTSIZE_SAVING)
+                           cost * limits["rightsize_saving"])
     elif kind in ("volume", "ip"):
         if (row.get("attached") or "").strip().lower() == "no":
             name = "volume" if kind == "volume" else "IP address"
