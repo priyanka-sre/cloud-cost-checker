@@ -28,11 +28,11 @@ This part is tested with simulated AWS responses only. **It has not been run aga
 ```bash
 pip install -r requirements-aws.txt
 cp sample/prices.json prices.json   # replace the made-up numbers with your prices
-python3 -m cost_checker.aws --region eu-west-1 --prices prices.json > inventory.csv
+python3 -m cost_checker.aws --region eu-west-1 us-east-1 --prices prices.json > inventory.csv
 python3 -m cost_checker inventory.csv
 ```
 
-Use credentials that are limited to [this read-only policy](iam-policy.json). The collector covers one region: running instances, EBS volumes, Elastic IPs and application load balancers. EC2 does not report memory by default, so collected instances are only flagged as idle, never oversized.
+Use credentials that are limited to [this read-only policy](iam-policy.json). The collector covers the regions you list (one price file applies to all of them): running instances, EBS volumes, Elastic IPs and application load balancers. EC2 does not report memory by default. Instances can be flagged as oversized only if the CloudWatch agent publishes `mem_used_percent` with just the `InstanceId` dimension.
 
 ## Thresholds
 
@@ -62,8 +62,7 @@ The conditions below are the defaults.
 ## Next steps
 
 1. Run the collector against a real account.
-2. Read memory metrics where the CloudWatch agent is installed.
-3. Cover several regions.
+2. Use a price file per region.
 
 ## Test
 

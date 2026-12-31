@@ -34,6 +34,9 @@ def test_collect_builds_rows_the_rules_understand():
     cw_stub.add_response(
         "get_metric_statistics", {"Datapoints": [{"Maximum": 1.5}, {"Maximum": 3.0}]},
         metric_request("AWS/EC2", "CPUUtilization", "InstanceId", "i-idle", "Maximum"))
+    cw_stub.add_response(
+        "get_metric_statistics", {"Datapoints": [{"Maximum": 20.0}]},
+        metric_request("CWAgent", "mem_used_percent", "InstanceId", "i-idle", "Maximum"))
     ec2_stub.add_response("describe_volumes", {"Volumes": [
         {"VolumeId": "vol-1", "VolumeType": "gp3", "Size": 100, "State": "available"},
         {"VolumeId": "vol-2", "VolumeType": "unpriced", "Size": 10, "State": "in-use"},
@@ -54,6 +57,7 @@ def test_collect_builds_rows_the_rules_understand():
 
     for stub in stubs:
         stub.assert_no_pending_responses()
+    assert rows[0]["mem_max"] == 20.0
     text_rows = [{key: str(value) for key, value in row.items()} for row in rows]
     assert [check(row).resource_id for row in text_rows] == ["i-idle", "vol-1", "eipalloc-1", "old-lb"]
     assert skipped == ["i-new: started less than 14 days ago", "vol-2: no price"]

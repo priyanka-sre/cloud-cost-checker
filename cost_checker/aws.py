@@ -1,6 +1,6 @@
-"""Build an inventory CSV from one AWS region, using read-only calls.
+"""Build an inventory CSV from one or more AWS regions, using read-only calls.
 
-Usage: python -m cost_checker.aws --region eu-west-1 --prices prices.json > inventory.csv
+Usage: python -m cost_checker.aws --region eu-west-1 us-east-1 --prices prices.json > inventory.csv
 
 AWS does not return prices from these calls, so you supply them in a JSON file
 (see sample/prices.json). Resources without a price are skipped and reported.
@@ -48,9 +48,13 @@ def collect(ec2, elbv2, cloudwatch, prices, days, now):
                 continue
             cpu = _metric(cloudwatch, "AWS/EC2", "CPUUtilization", "InstanceId",
                           resource_id, "Maximum", start, now)
-            # Memory is not a built-in EC2 metric, so it is left empty.
+            # Memory is not a built-in EC2 metric. It exists only where the CloudWatch
+            # agent publishes it with just the InstanceId dimension.
+            memory = _metric(cloudwatch, "CWAgent", "mem_used_percent", "InstanceId",
+                             resource_id, "Maximum", start, now)
             add(resource_id, "instance", prices.get("instance", {}).get(instance["InstanceType"]),
-                cpu_max=max(cpu) if cpu else "")
+                cpu_max=max(cpu) if cpu else "",
+                mem_max=max(memory) if memory else "")
 
     for volume in _pages(ec2, "describe_volumes", "Volumes"):
         per_gb = prices.get("volume_gb", {}).get(volume["VolumeType"])
@@ -80,7 +84,7 @@ def collect(ec2, elbv2, cloudwatch, prices, days, now):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--region", required=True)
+    parser.add_argument("--region", required=True, nargs="+", help="one or more regions")
     parser.add_argument("--prices", required=True, help="JSON file of your monthly prices")
     parser.add_argument("--days", type=int, default=14, choices=range(1, 60), metavar="1-59")
     args = parser.parse_args(argv)
@@ -95,10 +99,14 @@ def main(argv=None):
     try:
         with open(args.prices, encoding="utf-8") as file:
             prices = json.load(file)
-        session = boto3.Session(region_name=args.region)
-        rows, skipped = collect(
-            session.client("ec2"), session.client("elbv2"), session.client("cloudwatch"),
-            prices, args.days, datetime.now(timezone.utc))
+        rows, skipped, now = [], [], datetime.now(timezone.utc)
+        for region in args.region:
+            session = boto3.Session(region_name=region)
+            found, missed = collect(
+                session.client("ec2"), session.client("elbv2"), session.client("cloudwatch"),
+                prices, args.days, now)
+            rows += found
+            skipped += [f"{region} {line}" for line in missed]
     except (OSError, ValueError, BotoCoreError, ClientError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
