@@ -1,0 +1,11 @@
+id,type,monthly_cost,cpu_max,mem_max,attached,requests
+web-1,instance,70,78,65,,
+batch-old,instance,140,2,11,,
+api-2,instance,280,22,30,,
+db-1,instance,300,25,82,,
+new-worker,instance,70,,,,
+vol-data,volume,40,,,yes,
+vol-orphan,volume,25,,,no,
+ip-spare,ip,4,,,no,
+lb-legacy,load_balancer,18,,,,0
+lb-main,load_balancer,18,,,,125000
